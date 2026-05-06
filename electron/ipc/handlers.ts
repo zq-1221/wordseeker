@@ -9,6 +9,7 @@ export const IPC = {
   AUDIO_STOP_CAPTURE: 'audio:stop-capture',
   AUDIO_CHECK_PERMISSION: 'audio:check-permission',
   AUDIO_REQUEST_PERMISSION: 'audio:request-permission',
+  AUDIO_CHUNK: 'audio:chunk',
   // ASR
   ASR_RESULT: 'asr:result',
   ASR_STATUS: 'asr:status',
@@ -52,6 +53,7 @@ export interface AppSettings {
 const audioCapture = new AudioCapture();
 
 export function registerHandlers() {
+  // Audio — device enumeration
   ipcMain.handle(IPC.AUDIO_GET_DEVICES, async () => {
     return audioCapture.getMicrophoneDevices();
   });
@@ -64,7 +66,20 @@ export function registerHandlers() {
     return audioCapture.requestLoopbackPermission();
   });
 
-  // Stubs for future tasks
+  // Audio — capture streaming
+  ipcMain.on(IPC.AUDIO_CHUNK, (_event, chunk: ArrayBuffer) => {
+    audioCapture.handleAudioChunk(chunk);
+  });
+
+  ipcMain.handle(IPC.AUDIO_START_CAPTURE, async (_event, sourceId?: string) => {
+    audioCapture.start(sourceId);
+  });
+
+  ipcMain.handle(IPC.AUDIO_STOP_CAPTURE, async () => {
+    audioCapture.stop();
+  });
+
+  // Settings stubs (will be fully wired in Task 10)
   ipcMain.handle(IPC.SETTINGS_GET, async () => ({}));
   ipcMain.handle(IPC.SETTINGS_SET, async (_e, settings) => settings);
 }

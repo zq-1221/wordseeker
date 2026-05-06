@@ -47,4 +47,12 @@ export class AudioCapture {
   stop(): void {
     this.isCapturing = false;
   }
+
+  handleAudioChunk(chunk: ArrayBuffer): void {
+    if (!this.isCapturing) return;
+    const buffer = Buffer.from(chunk);
+    for (const cb of this.chunkCallbacks) {
+      cb(buffer);
+    }
+  }
 }

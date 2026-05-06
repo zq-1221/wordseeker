@@ -1,11 +1,11 @@
 # TODO — WordSeeker 开发任务清单
 
-## Phase 0 — 项目脚手架
+## Phase 0 — 项目脚手架 ✅
 
-- [ ] **init**: Electron Forge + Vite + React + TypeScript 初始化
-- [ ] **tailwind**: 集成 Tailwind CSS
-- [ ] **structure**: 按 README 结构创建目录和空模块文件
-- [ ] **ipc**: 建立 IPC 通道框架（preload + handlers）
+- [x] **init**: Electron Forge + Vite + React + TypeScript 初始化
+- [x] **tailwind**: 集成 Tailwind CSS
+- [x] **structure**: 按 README 结构创建目录和空模块文件
+- [x] **ipc**: 建立 IPC 通道框架（preload + handlers）
 
 ## Phase 1 — 音频采集
 
