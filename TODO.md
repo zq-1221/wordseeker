@@ -37,22 +37,22 @@
 - [ ] **lang-pairs**: 6 语言 30 种方向自动适配 Prompt
 - [ ] **quality-test**: 各语言对翻译质量基线测试（重点关注非英语对：中日、中法等）
 
-## Phase 4 — 字幕显示
+## Phase 4 — 字幕显示 ✅
 
 > ⚡ 依赖 Phase 3 完成
 
-- [ ] **subtitle-window**: 独立字幕浮窗（透明背景、置顶、无边框）
-- [ ] **bilingual-line**: 双语字幕组件（原文上 + 译文下）
-- [ ] **scroll-flow**: 字幕滚动追加、淡出旧行
-- [ ] **position-drag**: 浮窗拖拽定位 + 位置记忆
-- [ ] **style-custom**: 字体大小、颜色、透明度可调
+- [x] **subtitle-window**: 独立字幕浮窗（透明背景、置顶、无边框）
+- [x] **bilingual-line**: 双语字幕组件（原文上 + 译文下）
+- [x] **scroll-flow**: 字幕滚动追加、淡出旧行
+- [x] **position-drag**: 浮窗拖拽定位 + 位置记忆
+- [x] **style-custom**: 字体大小、颜色、透明度可调
 
-## Phase 5 — 控制面板
+## Phase 5 — 控制面板 ✅
 
-- [ ] **language-select**: 源语言 / 目标语言下拉选择
-- [ ] **record-control**: 开始/暂停/停止录音按钮 + 状态指示
-- [ ] **status-bar**: ASR 状态、翻译延迟、网络状态
-- [ ] **tray**: 系统托盘图标 + 快捷菜单
+- [x] **language-select**: 源语言 / 目标语言下拉选择
+- [x] **record-control**: 开始/暂停/停止录音按钮 + 状态指示
+- [x] **status-bar**: ASR 状态、翻译延迟、网络状态
+- [x] **tray**: 系统托盘图标 + 快捷菜单
 
 ## Phase 6 — 设置与持久化
 
