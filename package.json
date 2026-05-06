@@ -7,7 +7,8 @@
     "dev": "electron-forge start",
     "build": "electron-forge build",
     "make": "electron-forge make",
-    "package": "electron-forge package"
+    "package": "electron-forge package",
+    "download-model": "bash scripts/download-whisper-model.sh"
   },
   "devDependencies": {
     "@electron-forge/cli": "^7.6.0",

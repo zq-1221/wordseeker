@@ -11,11 +11,11 @@
 
 > ⚡ 依赖 Phase 0 完成
 
-- [ ] **device-enum**: 枚举系统音频输入设备（麦克风）
-- [ ] **loopback-perm**: macOS 屏幕录制权限检测 + 引导提示（Ventura+ 必需）
+- [x] **device-enum**: 枚举系统音频输入设备（麦克风）
+- [x] **loopback-perm**: macOS 屏幕录制权限检测 + 引导提示（Ventura+ 必需）
 - [ ] **system-audio**: macOS/Windows 系统音频环回采集（loopback）
 - [ ] **audio-chunk**: PCM 16kHz 单声道分块输出
-- [ ] **audio-source-picker**: 音频源选择 UI 组件
+- [x] **audio-source-picker**: 音频源选择 UI 组件
 
 ## Phase 2 — 语音识别 (ASR)
 
