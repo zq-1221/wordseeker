@@ -1,11 +1,13 @@
 import { app, BrowserWindow } from 'electron';
 import path from 'path';
 import { registerHandlers } from './ipc/handlers';
+import { SubtitleManager } from './services/subtitle-manager';
 
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const MAIN_WINDOW_VITE_NAME: string;
 
 let mainWindow: BrowserWindow | null = null;
+const subtitleManager = new SubtitleManager();
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
@@ -33,6 +35,7 @@ function createMainWindow() {
 app.whenReady().then(() => {
   registerHandlers();
   createMainWindow();
+  subtitleManager.createWindow();
 });
 
 app.on('window-all-closed', () => {
@@ -42,3 +45,5 @@ app.on('window-all-closed', () => {
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
 });
+
+export { subtitleManager };

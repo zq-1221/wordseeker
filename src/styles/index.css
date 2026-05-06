@@ -14,3 +14,10 @@ body {
 .titlebar button {
   -webkit-app-region: no-drag;
 }
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}

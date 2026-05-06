@@ -24,6 +24,7 @@ const config: ForgeConfig = {
       ],
       renderer: [
         { name: 'main_window', config: 'vite.renderer.config.ts' },
+        { name: 'subtitle_window', config: 'vite.renderer.config.ts' },
       ],
     }),
   ],
