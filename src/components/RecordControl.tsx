@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { api } from '../lib/ipc-client';
+import { useAudioCapture } from '../hooks/useAudioCapture';
 
 type RecState = 'idle' | 'recording' | 'paused';
 
@@ -12,9 +13,13 @@ export default function RecordControl() {
   const [recState, setRecState] = useState<RecState>('idle');
   const [asrStatus, setAsrStatus] = useState<ASRStatus>({ initialized: false, running: false });
 
-  api.on('asr:status', (data: unknown) => {
-    setAsrStatus(data as ASRStatus);
-  });
+  useAudioCapture({ enabled: recState === 'recording' });
+
+  useEffect(() => {
+    return api.on('asr:status', (data: unknown) => {
+      setAsrStatus(data as ASRStatus);
+    });
+  }, []);
 
   const startRecording = useCallback(async () => {
     await api.invoke('audio:start-capture');

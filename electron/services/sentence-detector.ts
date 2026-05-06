@@ -18,6 +18,8 @@ const MIN_SENTENCE_LENGTH: Record<string, number> = {
   ru: 10,
 };
 
+const MAX_BUFFER_CHARS = 500;
+
 export class SentenceDetector {
   private buffer: string[] = [];
   private charCount = 0;
@@ -31,6 +33,13 @@ export class SentenceDetector {
     const minLen = MIN_SENTENCE_LENGTH[lang] ?? MIN_SENTENCE_LENGTH.en;
 
     const combined = this.buffer.join('');
+
+    // Force-flush when buffer exceeds max size to prevent unbounded memory growth
+    if (this.charCount >= MAX_BUFFER_CHARS) {
+      const sentence = combined.trim();
+      this.reset();
+      return sentence;
+    }
 
     // Return complete sentence if:
     // 1. It ends with sentence-ending punctuation AND meets min length

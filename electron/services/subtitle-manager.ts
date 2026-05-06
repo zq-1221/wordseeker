@@ -86,6 +86,10 @@ export class SubtitleManager {
     this.window?.setPosition(x, y);
   }
 
+  isVisible(): boolean {
+    return this.window?.isVisible() ?? false;
+  }
+
   show(): void {
     this.window?.show();
   }

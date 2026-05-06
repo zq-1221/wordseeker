@@ -1,4 +1,5 @@
 import { spawn, ChildProcess } from 'child_process';
+import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import type { ASRResult } from '../ipc/handlers';
@@ -15,6 +16,7 @@ export class ASREngine {
   private _initialized = false;
   private stdoutBuffer: string = '';
   private resultCallbacks: Array<(result: ASRResult) => void> = [];
+  private errorCallbacks: Array<(message: string) => void> = [];
 
   get initialized(): boolean {
     return this._initialized;
@@ -37,6 +39,9 @@ export class ASREngine {
   start(): void {
     if (!this._initialized) {
       throw new Error('ASREngine not initialized. Call initialize() first.');
+    }
+    if (this.running) {
+      return;
     }
 
     const whisperBinary = this.findWhisperBinary();
@@ -95,10 +100,18 @@ export class ASREngine {
 
     this.process.on('error', (err: Error) => {
       console.error('[ASREngine] Process error:', err);
+      for (const cb of this.errorCallbacks) {
+        cb(`Whisper process error: ${err.message}`);
+      }
     });
 
     this.process.on('close', (code: number | null) => {
       console.log('[ASREngine] Process exited with code', code);
+      if (code !== 0 && code !== null) {
+        for (const cb of this.errorCallbacks) {
+          cb(`Whisper process exited with code ${code}`);
+        }
+      }
       this.process = null;
     });
   }
@@ -140,6 +153,13 @@ export class ASREngine {
     };
   }
 
+  onError(callback: (message: string) => void): () => void {
+    this.errorCallbacks.push(callback);
+    return () => {
+      this.errorCallbacks = this.errorCallbacks.filter(cb => cb !== callback);
+    };
+  }
+
   stop(): void {
     if (this.process) {
       try {
@@ -154,6 +174,7 @@ export class ASREngine {
     this.stop();
     this._initialized = false;
     this.resultCallbacks = [];
+    this.errorCallbacks = [];
   }
 
   private findWhisperBinary(): string {
@@ -167,7 +188,7 @@ export class ASREngine {
 
     for (const p of searchPaths) {
       if (!p) continue;
-      return p;
+      if (fs.existsSync(p)) return p;
     }
 
     return binaryName;

@@ -14,6 +14,7 @@ export const IPC = {
   AUDIO_STOP_CAPTURE: 'audio:stop-capture',
   AUDIO_CHECK_PERMISSION: 'audio:check-permission',
   AUDIO_REQUEST_PERMISSION: 'audio:request-permission',
+  AUDIO_PAUSE: 'audio:pause',
   AUDIO_CHUNK: 'audio:chunk',
   // ASR
   ASR_RESULT: 'asr:result',
@@ -24,6 +25,7 @@ export const IPC = {
   // Settings
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
+  SETTINGS_CHANGED: 'settings:changed',
   // Subtitle
   SUBTITLE_SHOW: 'subtitle:show',
   SUBTITLE_HIDE: 'subtitle:hide',
@@ -71,6 +73,7 @@ function getDetector(lang: string): SentenceDetector {
 
 function broadcast(channel: string, data: unknown): void {
   BrowserWindow.getAllWindows().forEach(win => {
+    if (win.isDestroyed()) return;
     win.webContents.send(channel, data);
   });
 }
@@ -132,6 +135,7 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
   ipcMain.handle(IPC.AUDIO_STOP_CAPTURE, async () => {
     audioCapture.stop();
     asrEngine.stop();
+    vadDetector.reset();
     broadcast(IPC.ASR_STATUS, { status: 'stopped' });
   });
 
@@ -150,6 +154,11 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
     }
   });
 
+  // Wire ASR errors to UI
+  asrEngine.onError((message: string) => {
+    broadcast(IPC.ASR_STATUS, { status: 'error', message });
+  });
+
   // Wire ASR results → Sentence Detection → Translation → Subtitle
   asrEngine.onResult((result: ASRResult) => {
     broadcast(IPC.ASR_RESULT, result);
@@ -165,28 +174,24 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
       const targetLang = settings.targetLang;
 
       translationService.translateStream(sentence, sourceLang, targetLang, (chunk) => {
-        // Streaming chunks go to the subtitle window for real-time display
         broadcast(IPC.TRANSLATION_STREAM, {
           original: sentence,
           translated: chunk,
           sourceLang,
           targetLang,
         });
-      }).then(() => {
-        // Final translation result
+      }).then((translated) => {
+        const translationResult: TranslationResult = {
+          original: sentence,
+          translated,
+          sourceLang,
+          targetLang,
+        };
+        subtitleManager.showResult(translationResult);
+        broadcast(IPC.TRANSLATION_RESULT, translationResult);
       }).catch(err => {
         console.error('[Pipeline] Translation error:', err);
       });
-
-      // Also do non-streaming for the final subtitle overlay
-      translationService.translate(sentence, sourceLang, targetLang)
-        .then(translationResult => {
-          subtitleManager.showResult(translationResult);
-          broadcast(IPC.TRANSLATION_RESULT, translationResult);
-        })
-        .catch(err => {
-          console.error('[Pipeline] Translation error:', err);
-        });
     }
   });
 
@@ -196,6 +201,20 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
       initialized: asrEngine.initialized,
       running: asrEngine.running,
     };
+  });
+
+  // Audio — pause (stop capture without stopping ASR or resetting VAD)
+  ipcMain.on(IPC.AUDIO_PAUSE, () => {
+    audioCapture.stop();
+    broadcast(IPC.ASR_STATUS, { status: 'paused' });
+  });
+
+  // Settings — from renderer (LanguageSelect, etc.)
+  ipcMain.on(IPC.SETTINGS_CHANGED, (_event, partial: Partial<AppSettings>) => {
+    settingsStore.set(partial);
+    if (partial.apiKey || partial.llmProvider || partial.apiBaseUrl !== undefined) {
+      applyTranslationConfig();
+    }
   });
 
   // Settings — real persistence

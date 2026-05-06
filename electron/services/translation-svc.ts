@@ -48,6 +48,10 @@ export class TranslationService {
   }
 
   async translate(text: string, sourceLang: string, targetLang: string): Promise<TranslationResult> {
+    if (!this.client) {
+      throw new Error('TranslationService not configured. Call configure() with an API key first.');
+    }
+
     const systemPrompt = this.getPrompt(sourceLang, targetLang);
     const contextPrefix = this.buildContextPrefix();
 
@@ -90,9 +94,14 @@ export class TranslationService {
     sourceLang: string,
     targetLang: string,
     onChunk: (chunk: string) => void
-  ): Promise<void> {
+  ): Promise<string> {
+    if (!this.client) {
+      throw new Error('TranslationService not configured. Call configure() with an API key first.');
+    }
+
     const systemPrompt = this.getPrompt(sourceLang, targetLang);
     const contextPrefix = this.buildContextPrefix();
+    let fullText = '';
 
     if (this.provider === 'anthropic') {
       const anthro = this.client as Anthropic;
@@ -105,7 +114,9 @@ export class TranslationService {
       });
       for await (const event of stream) {
         if (event.type === 'content_block_delta' && (event as { delta?: { text?: string } }).delta?.text) {
-          onChunk((event as { delta: { text: string } }).delta.text);
+          const chunk = (event as { delta: { text: string } }).delta.text;
+          fullText += chunk;
+          onChunk(chunk);
         }
       }
     } else {
@@ -122,9 +133,21 @@ export class TranslationService {
       });
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta?.content;
-        if (delta) onChunk(delta);
+        if (delta) {
+          fullText += delta;
+          onChunk(delta);
+        }
       }
     }
+
+    // Update context window for translation continuity
+    const translated = fullText.trim();
+    this.context.push({ original: text, translated });
+    if (this.context.length > CONTEXT_WINDOW_MAX) {
+      this.context.shift();
+    }
+
+    return translated;
   }
 
   private getPrompt(sourceLang: string, targetLang: string): string {

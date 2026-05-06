@@ -74,7 +74,11 @@ function setupTray() {
     {
       label: 'Show/Hide Subtitles',
       click: () => {
-        // subtitle visibility is toggled
+        if (subtitleManager.isVisible()) {
+          subtitleManager.hide();
+        } else {
+          subtitleManager.show();
+        }
       },
     },
     { type: 'separator' },
@@ -114,6 +118,7 @@ app.on('activate', () => {
 });
 
 app.on('before-quit', () => {
+  subtitleManager.destroy();
   tray?.destroy();
   tray = null;
 });
