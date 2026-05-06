@@ -61,6 +61,37 @@
 - [ ] **model-mgmt**: whisper 模型管理（下载/切换/删除）
 - [ ] **hotkey**: 全局快捷键（启停翻译等）
 
+## Bug 修复清单 — 来自代码审查
+
+> 审查时间：2026-05-06，12 个 commit 的完整 code review
+
+### 🔴 严重（必须修）
+
+- [ ] **renderer-audio-capture**: 渲染进程缺少 `getUserMedia` + `AudioContext` 麦克风采集代码，整个音频管线无法工作。需创建 `src/hooks/useAudioCapture.ts`，调用 `getUserMedia`、创建 `AudioContext`、重采样到 16kHz、转 Int16 PCM 后通过 `api.send('audio:chunk', buffer)` 发送
+- [ ] **double-translate**: `handlers.ts:163-190` 每句话调用 `translateStream()` + `translate()` 两次 API，费用翻倍。应只保留流式翻译，在 stream `.then()` 中累积结果并更新字幕
+- [ ] **tray-noop**: `main.ts:76-78` 托盘「Show/Hide Subtitles」click 函数体为空，需实现 toggle 逻辑并给 `SubtitleManager` 加 `isVisible()` 方法
+- [ ] **api-key-plaintext**: `settings-store.ts` API Key 明文写入 JSON 文件。需用 Electron `safeStorage` 加密存储
+- [ ] **whisper-binary-check**: `asr-engine.ts:159-174` `findWhisperBinary()` 不检查文件是否存在，直接返回第一个非空路径。需加 `fs.existsSync`
+
+### 🟡 重要（应该修）
+
+- [ ] **vad-reset**: VAD 停止录音后未调用 `reset()`，旧音频残留污染下次录音。需在 ASR stop 时调用 `vadDetector.reset()`
+- [ ] **translation-null-guard**: `translation-svc.ts` `translate()` / `translateStream()` 未检查 `this.client` 是否为 null，未配置时调用会崩溃
+- [ ] **stream-no-context**: `translateStream()` 不更新翻译上下文窗口，多句话翻译连贯性会下降
+- [ ] **sentence-unbounded**: `sentence-detector.ts` 无最大缓冲限制，长段无标点独白会导致内存无限增长
+- [ ] **audio-pause-no-handler**: `RecordControl.tsx:31` 发送 `audio:pause` 但 main process 无对应 handler，暂停按钮无效
+- [ ] **settings-changed-no-handler**: `LanguageSelect.tsx:29,35` 发送 `settings:changed` 但 main process 无对应 handler
+- [ ] **resume-asr-bug**: `RecordControl.tsx:34-36` 暂停后恢复录音时 ASR 进程已在运行，调用 `asrEngine.start()` 会抛错
+- [ ] **api-on-leak**: `RecordControl.tsx:15-17` `api.on` 写在组件顶层而非 `useEffect` 内，每次渲染重复注册监听器
+
+### 🟢 建议（Nice-to-have）
+
+- [ ] **preload-whitelist**: preload 不限制 IPC 通道白名单，建议加 channel 白名单提升安全性
+- [ ] **no-tests**: 零测试覆盖。VAD → ASR → Sentence → Translation 管线需要至少单元测试
+- [ ] **asr-error-broadcast**: whisper 进程崩溃时仅在 console.error 输出，UI 无感知，需加 `broadcast(IPC.ASR_STATUS, { status: 'error' })`
+- [ ] **broadcast-destroyed**: `broadcast()` 未检查 `win.isDestroyed()`，已销毁窗口上 `webContents.send` 可能抛错
+- [ ] **subtitle-destroy-quit**: 应用退出时未调用 `subtitleManager.destroy()` 清理字幕窗口
+
 ## Phase 7 — 增强功能 (v1.1+)
 
 - [ ] **history**: 翻译历史记录 + 导出
