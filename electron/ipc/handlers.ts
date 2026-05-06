@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron';
+import { AudioCapture } from '../services/audio-capture';
 
 // Channel names
 export const IPC = {
@@ -6,6 +7,8 @@ export const IPC = {
   AUDIO_GET_DEVICES: 'audio:get-devices',
   AUDIO_START_CAPTURE: 'audio:start-capture',
   AUDIO_STOP_CAPTURE: 'audio:stop-capture',
+  AUDIO_CHECK_PERMISSION: 'audio:check-permission',
+  AUDIO_REQUEST_PERMISSION: 'audio:request-permission',
   // ASR
   ASR_RESULT: 'asr:result',
   ASR_STATUS: 'asr:status',
@@ -46,9 +49,22 @@ export interface AppSettings {
   subtitlePosition: { x: number; y: number };
 }
 
+const audioCapture = new AudioCapture();
+
 export function registerHandlers() {
-  // Stubs — will be filled in later tasks
-  ipcMain.handle(IPC.AUDIO_GET_DEVICES, async () => []);
+  ipcMain.handle(IPC.AUDIO_GET_DEVICES, async () => {
+    return audioCapture.getMicrophoneDevices();
+  });
+
+  ipcMain.handle(IPC.AUDIO_CHECK_PERMISSION, async () => {
+    return audioCapture.checkLoopbackPermission();
+  });
+
+  ipcMain.handle(IPC.AUDIO_REQUEST_PERMISSION, async () => {
+    return audioCapture.requestLoopbackPermission();
+  });
+
+  // Stubs for future tasks
   ipcMain.handle(IPC.SETTINGS_GET, async () => ({}));
   ipcMain.handle(IPC.SETTINGS_SET, async (_e, settings) => settings);
 }
