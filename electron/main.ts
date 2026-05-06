@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron';
 import path from 'path';
+import { registerHandlers } from './ipc/handlers';
 
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const MAIN_WINDOW_VITE_NAME: string;
@@ -29,7 +30,10 @@ function createMainWindow() {
   }
 }
 
-app.whenReady().then(createMainWindow);
+app.whenReady().then(() => {
+  registerHandlers();
+  createMainWindow();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
