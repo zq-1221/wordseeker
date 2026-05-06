@@ -14,7 +14,7 @@ const config: ForgeConfig = {
   makers: [
     new MakerSquirrel({ name: 'wordseeker' }),
     new MakerDMG({ name: 'wordseeker' }),
-    new MakerDeb({ name: 'wordseeker' }),
+    new MakerDeb({}),
   ],
   plugins: [
     new VitePlugin({
