@@ -1,6 +1,10 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import { AudioCapture } from '../services/audio-capture';
 import { ASREngine, VADDetector } from '../services/asr-engine';
+import { SentenceDetector } from '../services/sentence-detector';
+import { TranslationService } from '../services/translation-svc';
+import { SubtitleManager } from '../services/subtitle-manager';
+import { SettingsStore } from '../services/settings-store';
 
 // Channel names
 export const IPC = {
@@ -54,6 +58,16 @@ export interface AppSettings {
 const audioCapture = new AudioCapture();
 const asrEngine = new ASREngine();
 const vadDetector = new VADDetector();
+const translationService = new TranslationService();
+const settingsStore = new SettingsStore();
+const sentenceDetectors = new Map<string, SentenceDetector>();
+
+function getDetector(lang: string): SentenceDetector {
+  if (!sentenceDetectors.has(lang)) {
+    sentenceDetectors.set(lang, new SentenceDetector());
+  }
+  return sentenceDetectors.get(lang)!;
+}
 
 function broadcast(channel: string, data: unknown): void {
   BrowserWindow.getAllWindows().forEach(win => {
@@ -61,7 +75,26 @@ function broadcast(channel: string, data: unknown): void {
   });
 }
 
-export function registerHandlers() {
+function applyTranslationConfig(): void {
+  const settings = settingsStore.getAll();
+  if (settings.apiKey) {
+    translationService.configure(
+      settings.llmProvider,
+      settings.apiKey,
+      settings.apiBaseUrl || undefined
+    );
+  }
+}
+
+export function registerHandlers(subtitleManager: SubtitleManager) {
+  // Apply saved settings on startup
+  applyTranslationConfig();
+  const savedSettings = settingsStore.getAll();
+  subtitleManager.setStyle(savedSettings.subtitleFontSize, savedSettings.subtitleOpacity);
+  if (savedSettings.subtitlePosition) {
+    subtitleManager.setPosition(savedSettings.subtitlePosition.x, savedSettings.subtitlePosition.y);
+  }
+
   // Audio — device enumeration
   ipcMain.handle(IPC.AUDIO_GET_DEVICES, async () => {
     return audioCapture.getMicrophoneDevices();
@@ -83,7 +116,6 @@ export function registerHandlers() {
   ipcMain.handle(IPC.AUDIO_START_CAPTURE, async (_event, sourceId?: string) => {
     audioCapture.start(sourceId);
 
-    // Start ASR engine if initialized
     if (asrEngine.initialized && !asrEngine.running) {
       try {
         asrEngine.start();
@@ -105,7 +137,6 @@ export function registerHandlers() {
 
   // Wire audio chunks through VAD to ASR
   audioCapture.onChunk((chunk: Buffer) => {
-    // Convert Int16 PCM Buffer to Float32Array for VAD
     const sampleCount = Math.floor(chunk.length / 2);
     const floats = new Float32Array(sampleCount);
     for (let i = 0; i < sampleCount; i++) {
@@ -119,9 +150,44 @@ export function registerHandlers() {
     }
   });
 
-  // Forward ASR results to renderer
+  // Wire ASR results → Sentence Detection → Translation → Subtitle
   asrEngine.onResult((result: ASRResult) => {
     broadcast(IPC.ASR_RESULT, result);
+
+    if (!result.isFinal) return;
+
+    const settings = settingsStore.getAll();
+    const detector = getDetector(result.lang);
+    const sentence = detector.addSegment(result.text, true, result.lang);
+
+    if (sentence && settings.apiKey) {
+      const sourceLang = settings.sourceLang === 'auto' ? result.lang : settings.sourceLang;
+      const targetLang = settings.targetLang;
+
+      translationService.translateStream(sentence, sourceLang, targetLang, (chunk) => {
+        // Streaming chunks go to the subtitle window for real-time display
+        broadcast(IPC.TRANSLATION_STREAM, {
+          original: sentence,
+          translated: chunk,
+          sourceLang,
+          targetLang,
+        });
+      }).then(() => {
+        // Final translation result
+      }).catch(err => {
+        console.error('[Pipeline] Translation error:', err);
+      });
+
+      // Also do non-streaming for the final subtitle overlay
+      translationService.translate(sentence, sourceLang, targetLang)
+        .then(translationResult => {
+          subtitleManager.showResult(translationResult);
+          broadcast(IPC.TRANSLATION_RESULT, translationResult);
+        })
+        .catch(err => {
+          console.error('[Pipeline] Translation error:', err);
+        });
+    }
   });
 
   // ASR status query
@@ -132,7 +198,39 @@ export function registerHandlers() {
     };
   });
 
-  // Settings stubs (will be fully wired in Task 10)
-  ipcMain.handle(IPC.SETTINGS_GET, async () => ({}));
-  ipcMain.handle(IPC.SETTINGS_SET, async (_e, settings) => settings);
+  // Settings — real persistence
+  ipcMain.handle(IPC.SETTINGS_GET, async () => {
+    return settingsStore.getAll();
+  });
+
+  ipcMain.handle(IPC.SETTINGS_SET, async (_event, partial: Partial<AppSettings>) => {
+    const updated = settingsStore.set(partial);
+
+    // Reconfigure services when relevant settings change
+    if (partial.apiKey || partial.llmProvider || partial.apiBaseUrl !== undefined) {
+      applyTranslationConfig();
+    }
+
+    if (partial.subtitleFontSize !== undefined || partial.subtitleOpacity !== undefined) {
+      subtitleManager.setStyle(
+        updated.subtitleFontSize,
+        updated.subtitleOpacity
+      );
+    }
+
+    if (partial.subtitlePosition) {
+      subtitleManager.setPosition(
+        partial.subtitlePosition.x,
+        partial.subtitlePosition.y
+      );
+    }
+
+    // Initialize ASR with model path if provided
+    if (partial.apiKey && !asrEngine.initialized) {
+      const settings = settingsStore.getAll();
+      // ASR model path would come from settings in Phase 6
+    }
+
+    return updated;
+  });
 }

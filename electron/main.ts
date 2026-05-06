@@ -99,7 +99,7 @@ function setupTray() {
 }
 
 app.whenReady().then(() => {
-  registerHandlers();
+  registerHandlers(subtitleManager);
   createMainWindow();
   subtitleManager.createWindow();
   setupTray();

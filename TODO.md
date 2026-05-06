@@ -31,10 +31,10 @@
 
 > ⚡ 依赖 Phase 2 完成
 
-- [ ] **llm-adapter**: 统一 LLM 接口抽象（OpenAI / Anthropic / DeepSeek）
-- [ ] **context-prompt**: 带上下文的翻译 Prompt 模板（保持连贯性）
-- [ ] **stream-translate**: SSE 流式翻译，边译边显示
-- [ ] **lang-pairs**: 6 语言 30 种方向自动适配 Prompt
+- [x] **llm-adapter**: 统一 LLM 接口抽象（OpenAI / Anthropic / DeepSeek）
+- [x] **context-prompt**: 带上下文的翻译 Prompt 模板（保持连贯性）
+- [x] **stream-translate**: SSE 流式翻译，边译边显示
+- [x] **lang-pairs**: 6 语言 30 种方向自动适配 Prompt
 - [ ] **quality-test**: 各语言对翻译质量基线测试（重点关注非英语对：中日、中法等）
 
 ## Phase 4 — 字幕显示 ✅
@@ -56,8 +56,8 @@
 
 ## Phase 6 — 设置与持久化
 
-- [ ] **settings-store**: electron-store 持久化用户设置
-- [ ] **api-key-form**: API Key 配置表单（加密存储）
+- [x] **settings-store**: 持久化用户设置（JSON 文件存储，替代 electron-store ESM 兼容问题）
+- [ ] **api-key-form**: API Key 配置表单 UI
 - [ ] **model-mgmt**: whisper 模型管理（下载/切换/删除）
 - [ ] **hotkey**: 全局快捷键（启停翻译等）
 
