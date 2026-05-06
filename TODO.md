@@ -35,7 +35,7 @@
 - [x] **context-prompt**: 带上下文的翻译 Prompt 模板（保持连贯性）
 - [x] **stream-translate**: SSE 流式翻译，边译边显示
 - [x] **lang-pairs**: 6 语言 30 种方向自动适配 Prompt
-- [ ] **quality-test**: 各语言对翻译质量基线测试（重点关注非英语对：中日、中法等）
+- [ ] **quality-test**: 各语言对翻译质量基线测试（重点关注非英语对：中日、中法等）⏳ 待 API Key 配置后进行
 
 ## Phase 4 — 字幕显示 ✅
 
