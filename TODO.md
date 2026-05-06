@@ -14,18 +14,18 @@
 - [x] **device-enum**: 枚举系统音频输入设备（麦克风）
 - [x] **loopback-perm**: macOS 屏幕录制权限检测 + 引导提示（Ventura+ 必需）
 - [ ] **system-audio**: macOS/Windows 系统音频环回采集（loopback）
-- [ ] **audio-chunk**: PCM 16kHz 单声道分块输出
+- [x] **audio-chunk**: PCM 16kHz 单声道分块输出（IPC chunk relay + VAD + ASR 管线已贯通）
 - [x] **audio-source-picker**: 音频源选择 UI 组件
 
 ## Phase 2 — 语音识别 (ASR)
 
 > ⚡ 依赖 Phase 1 完成
 
-- [ ] **whisper-build**: whisper.cpp Node.js 绑定集成（方案：node-ffi-napi 调用编译好的 whisper.cpp 动态库）
-- [ ] **model-download**: whisper 模型下载脚本（base，~75MB）
-- [ ] **vad**: 语音活动检测（Silero VAD，静音切分说话片段）
-- [ ] **stream-asr**: 流式识别，边说话边出文字
-- [ ] **multi-lang**: 中英法日德俄 6 语言 ASR 切换
+- [x] **whisper-build**: whisper.cpp Node.js 绑定集成（方案：子进程调用 whisper-cli，stdin 传入 PCM 音频）
+- [x] **model-download**: whisper 模型下载脚本（base，~75MB）
+- [x] **vad**: 语音活动检测（能量检测 VAD，静音切分说话片段）
+- [x] **stream-asr**: 流式识别，边说话边出文字（子进程 stdin/stdout 流式交互）
+- [x] **multi-lang**: 中英法日德俄 6 语言 ASR 切换
 
 ## Phase 3 — 翻译服务
 
