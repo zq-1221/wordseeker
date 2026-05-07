@@ -151,6 +151,11 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
 
   ipcMain.handle(IPC.AUDIO_STOP_CAPTURE, async () => {
     audioCapture.stop();
+    // Flush in-progress speech before resetting VAD
+    const pending = vadDetector.flush();
+    if (pending && asrEngine.initialized) {
+      asrEngine.transcribe(pending);
+    }
     asrEngine.stop();
     vadDetector.reset();
     broadcast(IPC.ASR_STATUS, { initialized: asrEngine.initialized, running: false });

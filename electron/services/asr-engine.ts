@@ -206,8 +206,8 @@ export class VADDetector {
   private noiseFloor = Infinity;
   private calibrated = false;
   private calibrationFrames: number;
-  private readonly noiseMultiplier: number;
-  private readonly minThreshold: number;
+  private readonly noiseMultiplier = 4;
+  private readonly minThreshold = 0.001;
   private energyThreshold: number;
 
   // Max speech segment: 30 seconds at 16kHz to prevent unbounded buffer
@@ -219,13 +219,8 @@ export class VADDetector {
     this.frameSize = Math.floor(this.sampleRate * this.frameMs / 1000);
     this.silenceThresholdFrames = Math.floor(500 / this.frameMs);
     this.speechThresholdFrames = Math.floor(200 / this.frameMs);
-    // Calibrate over first ~2 seconds of audio
     this.calibrationFrames = Math.floor(2000 / this.frameMs);
-    // Threshold = noiseFloor × multiplier (but at least minThreshold)
-    this.noiseMultiplier = 4;
-    this.minThreshold = 0.001;
     this.energyThreshold = this.minThreshold;
-    // Max 30 seconds of speech
     this.maxSpeechSamples = 30 * this.sampleRate;
   }
 
@@ -238,7 +233,7 @@ export class VADDetector {
       this.buffer = this.buffer.slice(this.frameSize);
       const energy = this.rms(frame);
 
-      // Adaptive noise floor calibration
+      // Phase 1: calibrate noise floor (skip speech detection during calibration)
       if (!this.calibrated) {
         if (energy > 0 && energy < this.noiseFloor) {
           this.noiseFloor = energy;
@@ -246,15 +241,21 @@ export class VADDetector {
         this.calibrationFrames--;
         if (this.calibrationFrames <= 0) {
           this.calibrated = true;
-          this.energyThreshold = Math.max(this.minThreshold, this.noiseFloor * this.noiseMultiplier);
-          console.log(`[VAD] Calibrated: noiseFloor=${this.noiseFloor.toFixed(6)}, threshold=${this.energyThreshold.toFixed(6)}`);
+          if (this.noiseFloor === Infinity) {
+            // Perfect silence during calibration → use min threshold
+            this.energyThreshold = this.minThreshold;
+          } else {
+            this.energyThreshold = Math.max(this.minThreshold, this.noiseFloor * this.noiseMultiplier);
+          }
+          console.log(`[VAD] Calibrated: noiseFloor=${this.noiseFloor === Infinity ? '0' : this.noiseFloor.toFixed(6)}, threshold=${this.energyThreshold.toFixed(6)}`);
         }
+        continue; // skip speech detection until calibrated
       }
 
+      // Phase 2: speech/silence detection
       if (energy > this.energyThreshold) {
         this.speechFrames++;
         this.silenceFrames = 0;
-        // Enforce max speech duration to prevent unbounded buffer
         const currentLen = this.speechBuffer.reduce((s, b) => s + b.length, 0);
         if (currentLen < this.maxSpeechSamples) {
           this.speechBuffer.push(frame);
@@ -280,13 +281,24 @@ export class VADDetector {
     return result;
   }
 
+  /** Return any in-progress speech segment (for flush before stop). */
+  flush(): Float32Array | null {
+    if (!this.isSpeaking || this.speechBuffer.length === 0) return null;
+    const segment = this.flatten();
+    this.speechBuffer = [];
+    this.isSpeaking = false;
+    this.silenceFrames = 0;
+    this.speechFrames = 0;
+    console.log(`[VAD] Flushed pending speech, segment=${segment.length} samples (${(segment.length/this.sampleRate).toFixed(1)}s)`);
+    return segment;
+  }
+
   reset(): void {
     this.buffer = new Float32Array(0);
     this.speechBuffer = [];
     this.isSpeaking = false;
     this.silenceFrames = 0;
     this.speechFrames = 0;
-    // Reset calibration so it re-calibrates on next recording
     this.noiseFloor = Infinity;
     this.calibrated = false;
     this.calibrationFrames = Math.floor(2000 / 30);
