@@ -1,4 +1,6 @@
-import { ipcMain, BrowserWindow } from 'electron';
+import { ipcMain, BrowserWindow, app } from 'electron';
+import fs from 'fs';
+import path from 'path';
 import { AudioCapture } from '../services/audio-capture';
 import { ASREngine, VADDetector } from '../services/asr-engine';
 import { SentenceDetector } from '../services/sentence-detector';
@@ -98,6 +100,16 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
     subtitleManager.setPosition(savedSettings.subtitlePosition.x, savedSettings.subtitlePosition.y);
   }
 
+  // Initialize ASR engine with default model path
+  const modelPath = path.join(app.getAppPath(), 'models', 'ggml-base.bin');
+  if (!fs.existsSync(modelPath)) {
+    broadcast(IPC.ASR_STATUS, { initialized: false, running: false, error: 'Model not found. Run: npm run download-model' });
+  } else {
+    asrEngine.initialize(modelPath, savedSettings.sourceLang).then(() => {
+      broadcast(IPC.ASR_STATUS, { initialized: true, running: false });
+    });
+  }
+
   // Audio — device enumeration
   ipcMain.handle(IPC.AUDIO_GET_DEVICES, async () => {
     return audioCapture.getMicrophoneDevices();
@@ -112,7 +124,12 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
   });
 
   // Audio — capture streaming
+  let chunkCount = 0;
   ipcMain.on(IPC.AUDIO_CHUNK, (_event, chunk: ArrayBuffer) => {
+    chunkCount++;
+    if (chunkCount % 50 === 1) {
+      console.log(`[Pipeline] Received ${chunkCount} audio chunks, size=${chunk.byteLength}`);
+    }
     audioCapture.handleAudioChunk(chunk);
   });
 
@@ -122,13 +139,13 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
     if (asrEngine.initialized && !asrEngine.running) {
       try {
         asrEngine.start();
-        broadcast(IPC.ASR_STATUS, { status: 'running' });
+        broadcast(IPC.ASR_STATUS, { initialized: true, running: true });
       } catch (err) {
         console.error('[IPC] Failed to start ASR:', err);
-        broadcast(IPC.ASR_STATUS, { status: 'error', message: String(err) });
+        broadcast(IPC.ASR_STATUS, { initialized: true, running: false, error: String(err) });
       }
     } else if (!asrEngine.initialized) {
-      broadcast(IPC.ASR_STATUS, { status: 'uninitialized' });
+      broadcast(IPC.ASR_STATUS, { initialized: false, running: false, error: 'ASR engine not initialized. Check whisper-cli and model.' });
     }
   });
 
@@ -136,7 +153,7 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
     audioCapture.stop();
     asrEngine.stop();
     vadDetector.reset();
-    broadcast(IPC.ASR_STATUS, { status: 'stopped' });
+    broadcast(IPC.ASR_STATUS, { initialized: asrEngine.initialized, running: false });
   });
 
   // Wire audio chunks through VAD to ASR
@@ -150,13 +167,14 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
 
     const speech = vadDetector.process(floats);
     if (speech && asrEngine.running) {
-      asrEngine.feedAudio(speech);
+      console.log(`[Pipeline] VAD speech detected, len=${speech.length} samples (${(speech.length/16000).toFixed(1)}s)`);
+      asrEngine.transcribe(speech);
     }
   });
 
   // Wire ASR errors to UI
   asrEngine.onError((message: string) => {
-    broadcast(IPC.ASR_STATUS, { status: 'error', message });
+    broadcast(IPC.ASR_STATUS, { initialized: asrEngine.initialized, running: false, error: message });
   });
 
   // Wire ASR results → Sentence Detection → Translation → Subtitle
@@ -206,7 +224,7 @@ export function registerHandlers(subtitleManager: SubtitleManager) {
   // Audio — pause (stop capture without stopping ASR or resetting VAD)
   ipcMain.on(IPC.AUDIO_PAUSE, () => {
     audioCapture.stop();
-    broadcast(IPC.ASR_STATUS, { status: 'paused' });
+    broadcast(IPC.ASR_STATUS, { initialized: asrEngine.initialized, running: false });
   });
 
   // Settings — from renderer (LanguageSelect, etc.)
